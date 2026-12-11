@@ -1,136 +1,105 @@
-# biopath-fig
+# biological-mechanism-pathways
 
-**A provenance-first skill for editable biological mechanism, pathway,
-flowchart and data figures.**
-
-Given a case (`case.json`, `task.md`, papers/figures/tables), the skill
-extracts the materials, helps you express the mechanism as a structured spec,
-and deterministically renders it to a layered SVG, PNG and PDF with a matching
-legend, a validation report, and a per-element provenance trail.
-
-- Version: 1.0.0 (schema 1.0)
-- License: MIT
-- Python: 3.8+ (standard library only for rendering)
-- Optional: `cairosvg` (recommended for PNG/PDF), Pillow (PNG metadata check),
-  `pdftotext`/`pypdf`/PyMuPDF (PDF text), `tesseract` (OCR). The tool reports
-  what is missing and degrades honestly rather than fabricating outputs.
+An Agent-callable Skill that turns source material (a paper PDF, a text excerpt,
+a table, or a supplied SVG) into a **source-traceable, editable biological
+mechanism/pathway figure**: layered SVG with real text and stable ids, 300-DPI
+PNG, vector PDF, per-element provenance, a generated legend that matches the
+drawing, and `result.json` with the platform's contract fields.
 
 ## Install
 
-Copy this directory where your agent loads skills, e.g.
-`/skills/weekly-skill/`. The entry point is `SKILL.md`; the CLI is
-`scripts/biopath.py`.
+Copy this directory to the Skill location used by the harness, e.g.
+`/skills/weekly-skill`. No build step is required. The core is Python 3.9+
+standard library; optional packages (`pymupdf`, `cairosvg`, `pillow`, `lxml`,
+`pytesseract`) improve PDF/OCR/export fidelity and are probed at runtime:
 
 ```bash
-python3 scripts/biopath.py doctor      # environment report
-python3 scripts/biopath.py selfcheck   # synthetic end-to-end test
+pip install -r requirements.txt   # optional
 ```
 
-## Quick start
+## Run
 
 ```bash
-BP="python3 /skills/weekly-skill/scripts/biopath.py"
-$BP ingest --case /input/case.json --task /input/task.md \
-           --out /app/work/ingest.json --work /app/work
-# author /app/work/spec.json (see resources/spec_guide.md)
-$BP run --case /input/case.json --spec /app/work/spec.json \
-        --ingest /app/work/ingest.json --out /app/output
+python3 /skills/weekly-skill/scripts/run_case.py \
+  --input /input --work /app/work --out /app/output
 ```
 
-Outputs: `figure.svg`, `figure.png`, `figure.pdf`, `spec.json`,
-`provenance.json`, `validation.json`, `changes.json`, `result.json`.
+Inputs: `/input/case.json`, `/input/task.md`, material files and (when present)
+`/input/artifacts/figure-workorder.json`. The case may also declare a structured
+`figure`/`chart`/`evidence` block; any JSON under `/input` with
+`entities`/`relations`/`chart`/`edits` is honoured.
+
+Outputs in `/app/output`:
+
+| File | Meaning |
+|---|---|
+| `figure.svg` | layered editable source: `<text>` stays text; ids per node/edge/compartment; `data-source-*` provenance |
+| `figure.pdf` | vector export, fonts embedded, text extractable |
+| `figure.png` | preview at the contract DPI (default 300) with DPI metadata |
+| `figure_spec.json` / `plan.json` | geometry and semantic editable sources (change one label, rebuild) |
+| `entity_relations.json` | ledger of every entity/relation + source quote |
+| `source_map.json` / `content_map.json` | element→source and data-cell→mark map |
+| `verification_report.json` / `export_report.json` | pass/warn/fail checks and export inspection |
+| `result.json` / `result.md` | contract fields (`case_id`, `status`, `editable_source`, `export_artifact`, `content_map`, `compliance_checks`, `exceptions`) + evidence, uncertainty, changes |
+
+If the contract names specific files (`Figure3.svg`, …) they are produced
+verbatim as copies.
 
 ## Method
 
-1. **Ingest** (`bp_ingest.py`) — inventories every actual file (not just paths
-   named in JSON), hashes it, extracts text by type (PDF, CSV/TSV/XLSX, DOCX,
-   JSON, images via OCR when available), and writes page-level locators.
-2. **Candidate extraction** — a bilingual (EN/ZH) trigger lexicon proposes
-   relation sentences with direction, negation and confidence. These are
-   *leads*, never automatic edges.
-3. **Spec** — the agent (or a person) authors entities, edges, compartments,
-   encodings and uncertainty, each with an evidence locator. The schema is
-   documented in `resources/spec_guide.md` and formalised in
-   `resources/spec_schema.json`.
-4. **Layout** (`bp_core.py`) — compartment bands, nested nucleus, topological
-   ranks from directional edges (feedback excluded), membrane-spanning
-   receptors, data-driven fill colours.
-5. **Render** (`bp_render.py`, `bp_chart.py`) — plain SVG: named layers,
-   semantic ids (`entity:egfr`, `edge:e3`), `data-*` provenance, live `<text>`,
-   one arrow marker per relation class, an auto legend drawn from the same
-   style objects, and orthogonal routing scored against entity obstacles.
-6. **Export** — cairosvg first, then rsvg-convert/Inkscape/ImageMagick/
-   Chromium fallbacks; every attempt is recorded with converter, bytes,
-   dimensions and dpi.
-7. **Validate** (`bp_validate.py`) — 20+ checks covering structure, ids,
-   endpoints, vocabulary, provenance, evidence resolution, containment,
-   overlap, label fit, cycles, legend coverage, arrow semantics, topology,
-   readability, uncertainty, encodings, legend visibility and exports.
-8. **Result** — `result.json` echoes the case `output_contract`, keeps
-   `case_id`, reports status/validation/limitations and never overwrites a
-   failure with a success claim.
+1. **Intake** — resolve case ids, materials, workorder and output contract; read
+   the actual files (never infer content from filenames).
+2. **Extraction** — page/block/quote evidence from PDF/text/CSV/JSON/DOCX/XLSX,
+   multi-column reading order, tables, captions; OCR fallback for image-only PDFs.
+3. **Plan** — declared entities/relations win; otherwise a conservative,
+   clause-based extractor proposes entities/relations with verb→glyph semantics,
+   passive-voice reversal, compartment cues, chart ingestion and edit operations.
+   The plan is the editable semantic source.
+4. **Audit evidence** — every arrow is re-read against its exact sentence:
+   active/passive voice, `downstream of`, and loss-of-function phrasing
+   ("Loss of A reduces B" -> A promotes B). Reversed mined edges are swapped;
+   edges without a directional construction are marked `unverified` and drawn
+   as unknown. Ligand -> intracellular activation is routed through a bound
+   membrane receptor and marked `inferred`. `arrow_sources.json` / `.md` list
+   every arrow with its quote, source location, audit result and drawn state.
+5. **Render** — native SVG: compartment bands (extracellular → membrane →
+   cytoplasm → nucleus), membrane receptors straddling the membrane, activation
+   arrowheads, inhibition T-bars, binding plain lines, P/Ub badges, dashed
+   transport, evidence-state styling (verified / inferred / unknown), feedback
+   routing, auto-generated legend, native charts, italic gene symbols.
+6. **Export** — cairosvg → rsvg-convert → inkscape → ImageMagick → LibreOffice
+   → chromium → PyMuPDF → pdftoppm/pdftocairo fallback chain; PNG DPI metadata
+   read from IHDR/pHYs; PDF text extraction checked via PyMuPDF or poppler.
+7. **Validate and report** — provenance, per-arrow quote, invented-label,
+   direction, glyph, compartment, legend, data-value and export checks; honest
+   status.
 
-## Editing after delivery
+## Applicability and limits
 
-- **SVG**: text is live, layers are named (`layer:compartments`,
-  `layer:entities`, `layer:edges`, `layer:legend`). Change a label in Inkscape/
-  Illustrator and export.
-- **JSON spec**: change semantics or geometry and re-run `biopath.py run`.
-- **Audited edits**: `biopath.py patch ... --changes changes.json` records
-  before/after values; `biopath.py diff` compares two specs.
+- Good for: receptor→nucleus signalling, metabolic/regulatory pathways,
+  cell-cell interaction schematics, mechanism summaries, data charts from source
+  tables, and source-preserving SVG edits.
+- Not for: statistical inference, experimental design, paper layout/beautification.
+  The skill plots supplied values only; it never computes summary statistics or
+  p-values.
+- Hidden official cases are not shipped. `examples/` is synthetic and labelled.
+- Scientific judgement (which edge is real, which entity is a gene vs a protein)
+  remains with the source and the curating agent; the skill records assumptions
+  in `uncertainty`/`exceptions` rather than silently inventing.
 
-## Design choices that matter
+## Files
 
-- **Semantics are encoded twice** (colour + end glyph) so the figure survives
-  greyscale printing; the legend is generated from the same vocabulary file.
-- **Uncertainty is visible**: `unknown` relations are dotted with `?`,
-  proposed edges are dashed, and both appear in `uncertainty`.
-- **Evidence is a first-class field**, not a footnote: the validator fails
-  when an element has neither a locator nor an explicit inference note.
-- **No data invention**: charts render only rows from the spec; each row is
-  echoed in provenance.
-
-## Limitations
-
-- The LLM/author decides the biology; the tool checks consistency and
-  traceability, not truth.
-- Very dense figures (>45 entities / >90 edges) are flagged; split into panels.
-- Scanned PDFs need OCR or visual inspection; extraction quality is reported.
-- Fonts are referenced by family name; PDF export embeds whatever the local
-  renderer has. Use `doctor` to confirm a font exists.
-- Charts support bar/grouped bar, line, scatter and dot/lollipop; no faceting,
-  heatmaps or survival curves yet.
-- If no SVG→PNG/PDF converter exists, only SVG is produced and the status is
-  `partial` (clearly recorded).
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| `no SVG->png converter` | install cairosvg or rsvg-convert; SVG remains valid |
-| `S05` provenance fail | add `evidence: ["M1:p3"]` or `inferred: true` + `note` |
-| `S07` containment fail | set `transmembrane: true` + `compartment: "membrane"`; put nuclear entities in the nucleus |
-| `S11` legend fail | remove manual legend overrides; relations/encodings are auto-added |
-| Overlapping labels | reduce `edge_labels`, pin `x/y`, or split panels |
-| Wrong flow order | add missing directional edges; mark back edges `feedback: true` |
+`SKILL.md` (agent instructions), `scripts/` (pipeline), `assets/`
+(palettes, relation vocabulary, topic config), `reference/` (workflow, schema,
+export specs, troubleshooting), `examples/` (synthetic inputs and example
+outputs), `SUBMISSION.md` (method statement).
 
 ## Maintenance
 
-- Vocabulary: edit `resources/arrow_semantics.json` (keep glyphs in the five
-  supported classes).
-- Palette: `resources/palette.json` (Okabe-Ito groups, ColorBrewer scales).
-- New checks: add to `bp_validate.py` and document the id in
-  `resources/validation_rules.md`.
-- Versioning: bump `VERSION` and `SCHEMA_VERSION`; keep old specs readable by
-  normalisation (unknown fields are preserved).
-
-## Repository layout
-
-```
-SKILL.md
-README.md
-scripts/  biopath.py bp_core.py bp_ingest.py bp_render.py bp_chart.py bp_validate.py
-resources/ arrow_semantics.json palette.json compartments.json spec_guide.md
-           spec_schema.json entity_naming.md validation_rules.md
-examples/ example_spec.json example_chart_spec.json README.md
-```
+- Python 3.9+; no network access needed.
+- Re-run `tests/run_selftest.py` after changes; it runs the three synthetic
+  cases plus eight direction-audit unit cases. Expected: all `success`, 0
+  `fail` checks, 300-DPI PNG, text-extractable PDF, arrows verified.
+- Version: 2.0.0 (2026-12-11). See `CHANGELOG.md`,
+  `reference/DIRECTION_AND_SOURCES.md`, `reference/CURATION.md` and
+  `reference/TROUBLESHOOTING.md`.
