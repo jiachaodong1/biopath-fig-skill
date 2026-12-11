@@ -355,73 +355,175 @@ def infer_role(label, context=""):
 
 def declared_entities(node, spans):
     out = []
-    for k in ("entities", "nodes", "molecules", "components", "items"):
+    for k in ("entities", "nodes", "molecules", "components", "items",
+              "entity_list", "participants", "actors"):
         v = node.get(k)
-        if isinstance(v, list) and v and isinstance(v[0], dict):
-            for i, e in enumerate(v):
-                label = str(first_present(e, ["label", "name", "text", "symbol", "id"], "")).strip()
+        if not (isinstance(v, list) and v):
+            continue
+        if isinstance(v[0], str):
+            # plain list of entity names
+            for i, name in enumerate(v):
+                label = str(name).strip()
                 if not label:
                     continue
-                raw_type = first_present(e, ["type", "role", "kind", "class", "entity_type"])
-                role = norm_type(raw_type, label)
-                comp = first_present(e, ["compartment", "location", "localization",
-                                          "cellular_location", "subcellular_location"])
-                comp = normalize_compartment(comp) if comp else None
-                src = e.get("source") or e.get("provenance") or {}
-                quote = first_present(src, ["quote", "text", "evidence"], "") if isinstance(src, dict) else ""
-                span = find_quote(spans, quote) if quote else None
                 out.append({
-                    "id": str(first_present(e, ["id", "key", "uid"], f"E{i+1}")),
-                    "label": label, "type": role,
-                    "type_declared": bool(raw_type),
-                    "compartment": comp,
-                    "aliases": first_present(e, ["aliases", "synonyms", "alt_labels"], []) or [],
-                    "source": {"doc": (span or {}).get("doc", (src or {}).get("doc") if isinstance(src, dict) else ""),
-                               "page": (span or {}).get("page", (src or {}).get("page") if isinstance(src, dict) else None),
-                               "block": (span or {}).get("block", (src or {}).get("block") if isinstance(src, dict) else ""),
-                               "quote": quote, "span": (span or {}).get("span_id"),
-                               "status": "verified" if span else ("declared" if quote else "declared-unquoted")},
+                    "id": f"E{i+1}", "label": label,
+                    "type": norm_type(None, label), "type_declared": False,
+                    "compartment": None, "aliases": [],
+                    "source": {"doc": "", "page": None, "block": "", "quote": "",
+                               "span": None, "status": "declared-unquoted"},
                     "declared": True,
                 })
             break
+        if not isinstance(v[0], dict):
+            continue
+        for i, e in enumerate(v):
+            label = str(first_present(e, ["label", "name", "text", "symbol", "id",
+                                          "display_name", "entity_name",
+                                          "preferred_name", "gene_symbol",
+                                          "protein_name"], "")).strip()
+            if not label:
+                continue
+            raw_type = first_present(e, ["type", "role", "kind", "class",
+                                         "entity_type", "molecule_type",
+                                         "entity_class"])
+            role = norm_type(raw_type, label)
+            comp = first_present(e, ["compartment", "location", "localization",
+                                     "cellular_location", "subcellular_location",
+                                     "compartment_name", "subcellular"])
+            comp = normalize_compartment(comp) if comp else None
+            src = e.get("source") or e.get("provenance") or {}
+            quote = first_present(src, ["quote", "text", "evidence", "sentence",
+                                        "excerpt", "span_text"], "") \
+                if isinstance(src, dict) else ""
+            span = find_quote(spans, quote) if quote else None
+            out.append({
+                "id": str(first_present(e, ["id", "key", "uid", "entity_id"], f"E{i+1}")),
+                "label": label, "type": role,
+                "type_declared": bool(raw_type),
+                "compartment": comp,
+                "aliases": first_present(e, ["aliases", "synonyms", "alt_labels",
+                                             "alternate_names", "aka"], []) or [],
+                "source": {"doc": (span or {}).get("doc", (src or {}).get("doc") if isinstance(src, dict) else ""),
+                           "page": (span or {}).get("page", (src or {}).get("page") if isinstance(src, dict) else None),
+                           "block": (span or {}).get("block", (src or {}).get("block") if isinstance(src, dict) else ""),
+                           "quote": quote, "span": (span or {}).get("span_id"),
+                           "status": "verified" if span else ("declared" if quote else "declared-unquoted")},
+                "declared": True,
+            })
+        break
     return out
+
+
+ARROW_FROM_TO = re.compile(
+    r"^\s*(.+?)\s*(?:->|→|--?>|-\|>|—>|-\||--|⊣)\s*(.+?)\s*$")
+ARROW_TO_FROM = re.compile(
+    r"^\s*(.+?)\s*(?:<-|←|<--?)\s*(.+?)\s*$")
+
+
+def _string_relation(text):
+    """Parse 'A -> B', 'A -| B', 'A activates B' into (from, kind, to)."""
+    s = str(text).strip()
+    m = ARROW_TO_FROM.match(s)
+    if m:
+        return m.group(2).strip(), "regulation", m.group(1).strip()
+    m = ARROW_FROM_TO.match(s)
+    if m:
+        a, b = m.group(1).strip(), m.group(2).strip()
+        kind = "regulation"
+        if "-|" in s or "⊣" in s:
+            kind = "inhibition"
+        elif "--" in s and "->" not in s:
+            kind = "binding"
+        return a, kind, b
+    # "A activates B" / "A inhibits B" / "A binds B"
+    m = re.match(r"^\s*(.+?)\s+([A-Za-z][A-Za-z\- ]{2,30}?)\s+(.+?)\s*$", s)
+    if m:
+        kind = canon_kind(m.group(2))
+        if kind != "regulation" or norm_text(m.group(2)) in CANON:
+            return m.group(1).strip(), kind, m.group(3).strip()
+    return None
 
 
 def declared_relations(node, ent_ids_by_label, spans):
     out = []
-    for k in ("relations", "edges", "interactions", "links", "arrows"):
+    for k in ("relations", "edges", "interactions", "links", "arrows",
+              "relation_list", "connections"):
         v = node.get(k)
-        if isinstance(v, list) and v and isinstance(v[0], dict):
-            for i, e in enumerate(v):
-                src = first_present(e, ["from", "source", "src", "subject", "a", "parent", "upstream"])
-                dst = first_present(e, ["to", "target", "dst", "object", "b", "child", "downstream"])
+        if not (isinstance(v, list) and v):
+            continue
+        if not (isinstance(v[0], (dict, list, tuple, str))):
+            continue
+        for i, e in enumerate(v):
+            if isinstance(e, str):
+                parsed = _string_relation(e)
+                if not parsed:
+                    continue
+                src, kind, dst = parsed
+                label = ""
+                raw_type = kind
+                quote, confidence, rid = "", None, f"R{i+1}"
+            elif isinstance(e, (list, tuple)):
+                if len(e) < 2:
+                    continue
+                # accept [from, kind, to] or [from, to, kind]
+                a, b = str(e[0]).strip(), str(e[1]).strip()
+                c = str(e[2]).strip() if len(e) > 2 else ""
+                kind_ab = canon_kind(b)
+                kind_c = canon_kind(c) if c else "regulation"
+                if c and (kind_c != "regulation" or norm_text(c) in CANON):
+                    src, dst, raw_type = a, c, kind_c
+                elif kind_ab != "regulation" or norm_text(b) in CANON:
+                    src, dst, raw_type = a, c or b, kind_ab
+                else:
+                    src, dst, raw_type = a, b, "regulation"
+                kind = canon_kind(raw_type)
+                label = ""
+                quote, confidence, rid = "", None, f"R{i+1}"
+            else:
+                src = first_present(e, ["from", "source", "src", "subject", "a",
+                                        "parent", "upstream", "regulator",
+                                        "regulates", "source_entity", "from_entity",
+                                        "upstream_node"])
+                dst = first_present(e, ["to", "target", "dst", "object", "b",
+                                        "child", "downstream", "regulated",
+                                        "target_entity", "to_entity", "downstream_node"])
                 if src is None or dst is None:
                     continue
                 src = str(src).strip(); dst = str(dst).strip()
-                src_id = ent_ids_by_label.get(norm_text(src), src)
-                dst_id = ent_ids_by_label.get(norm_text(dst), dst)
-                raw_type = first_present(e, ["type", "kind", "interaction", "relation", "effect", "sign"])
-                label = str(first_present(e, ["label", "effect", "description", "verb"], "") or "")
+                raw_type = first_present(e, ["type", "kind", "interaction", "relation",
+                                             "effect", "sign", "polarity",
+                                             "interaction_type", "regulation"])
+                label = str(first_present(e, ["label", "effect", "description",
+                                              "verb", "note"], "") or "")
                 kind = canon_kind(raw_type, label)
-                if raw_type is not None and norm_text(str(raw_type)) in ("-", "inhibit", "inhibition", "repress", "suppress"):
+                if raw_type is not None and norm_text(str(raw_type)) in \
+                        ("-", "inhibit", "inhibition", "repress", "suppress", "negative"):
                     kind = "inhibition"
-                if norm_text(str(raw_type)) in ("+", "activate", "activation", "promote"):
+                if norm_text(str(raw_type)) in ("+", "activate", "activation",
+                                                "promote", "positive"):
                     kind = "activation"
                 srcobj = e.get("source") or e.get("provenance") or {}
-                quote = first_present(srcobj, ["quote", "text", "evidence"], "") if isinstance(srcobj, dict) else ""
-                span = find_quote(spans, quote) if quote else None
-                out.append({
-                    "id": str(first_present(e, ["id", "key", "uid"], f"R{i+1}")),
-                    "from": src_id, "to": dst_id, "kind": kind,
-                    "label": label or kind.replace("_", " "),
-                    "confidence": first_present(e, ["confidence", "evidence_strength"], None),
-                    "source": {"doc": (span or {}).get("doc", ""), "page": (span or {}).get("page"),
-                               "block": (span or {}).get("block", ""), "quote": quote,
-                               "span": (span or {}).get("span_id"),
-                               "status": "verified" if span else ("declared" if quote else "declared-unquoted")},
-                    "declared": True,
-                })
-            break
+                quote = first_present(srcobj, ["quote", "text", "evidence", "sentence",
+                                               "excerpt", "span_text"], "") \
+                    if isinstance(srcobj, dict) else ""
+                confidence = first_present(e, ["confidence", "evidence_strength"], None)
+                rid = str(first_present(e, ["id", "key", "uid", "edge_id"], f"R{i+1}"))
+            src_id = ent_ids_by_label.get(norm_text(src), src)
+            dst_id = ent_ids_by_label.get(norm_text(dst), dst)
+            span = find_quote(spans, quote) if quote else None
+            out.append({
+                "id": rid,
+                "from": src_id, "to": dst_id, "kind": kind,
+                "label": label or kind.replace("_", " "),
+                "confidence": confidence,
+                "source": {"doc": (span or {}).get("doc", ""), "page": (span or {}).get("page"),
+                           "block": (span or {}).get("block", ""), "quote": quote,
+                           "span": (span or {}).get("span_id"),
+                           "status": "verified" if span else ("declared" if quote else "declared-unquoted")},
+                "declared": True,
+            })
+        break
     return out
 
 
@@ -523,11 +625,11 @@ def collect_declared(case, objects):
             score = 0
             for k in ("entities", "nodes"):
                 v = d.get(k)
-                if isinstance(v, list) and v and isinstance(v[0], dict):
+                if isinstance(v, list) and v and isinstance(v[0], (dict, str)):
                     score += 3 + len(v)
             for k in ("relations", "edges", "interactions"):
                 v = d.get(k)
-                if isinstance(v, list) and v and isinstance(v[0], dict):
+                if isinstance(v, list) and v and isinstance(v[0], (dict, list, tuple, str)):
                     score += 3 + len(v)
             for k in ("compartments", "groups"):
                 if isinstance(d.get(k), list):
