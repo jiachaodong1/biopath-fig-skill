@@ -378,10 +378,13 @@ def declared_entities(node, spans):
         if not isinstance(v[0], dict):
             continue
         for i, e in enumerate(v):
-            label = str(first_present(e, ["label", "name", "text", "symbol", "id",
-                                          "display_name", "entity_name",
-                                          "preferred_name", "gene_symbol",
-                                          "protein_name"], "")).strip()
+            label = first_present(e, ["label", "name", "text", "symbol", "id",
+                                      "display_name", "entity_name",
+                                      "preferred_name", "gene_symbol",
+                                      "protein_name"], "")
+            if isinstance(label, dict):
+                label = label.get("text") or label.get("label") or label.get("name") or ""
+            label = str(label).strip()
             if not label:
                 continue
             raw_type = first_present(e, ["type", "role", "kind", "class",
@@ -490,6 +493,10 @@ def declared_relations(node, ent_ids_by_label, spans):
                                         "target_entity", "to_entity", "downstream_node"])
                 if src is None or dst is None:
                     continue
+                if isinstance(src, dict):
+                    src = src.get("id") or src.get("label") or src.get("name") or ""
+                if isinstance(dst, dict):
+                    dst = dst.get("id") or dst.get("label") or dst.get("name") or ""
                 src = str(src).strip(); dst = str(dst).strip()
                 raw_type = first_present(e, ["type", "kind", "interaction", "relation",
                                              "effect", "sign", "polarity",
@@ -556,8 +563,11 @@ def normalize_compartment(raw):
         return None
     table = [
         ("extracellular", "extracellular"), ("secreted", "extracellular"),
+        ("extracellular matrix", "extracellular"), ("ecm", "extracellular"),
         ("plasma membrane", "plasma membrane"), ("cell membrane", "plasma membrane"),
-        ("membrane", "plasma membrane"), ("nucleus", "nucleus"), ("nuclear", "nucleus"),
+        ("cell surface", "plasma membrane"), ("cell periphery", "plasma membrane"),
+        ("membrane", "plasma membrane"), ("nucleus", "nucleus"),
+        ("nuclear", "nucleus"), ("nucleoplasm", "nucleus"),
         ("cytoplasm", "cytoplasm"), ("cytosol", "cytoplasm"), ("cytosolic", "cytoplasm"),
         ("mitochond", "mitochondrion"), ("endoplasmic", "endoplasmic reticulum"),
         ("golgi", "golgi"), ("endosom", "endosome"), ("lysosom", "lysosome"),
@@ -603,10 +613,9 @@ def build_from_declared(decl, spans):
                 e["panel"] = plabel
             by_label = {}
             for e in pents:
-                by_label[norm_text(e.get("label"))] = e["id"]
+                for v in label_variants(e.get("label", ""), e.get("aliases") or []):
+                    by_label.setdefault(norm_text(v), e["id"])
                 by_label[norm_text(e.get("id"))] = e["id"]
-                for a in e.get("aliases") or []:
-                    by_label.setdefault(norm_text(a), e["id"])
             by_label.update(original_ids)
             prels = declared_relations(panel, by_label, spans)
             for r in prels:
@@ -638,9 +647,9 @@ def build_from_declared(decl, spans):
         e["id"] = eid
     by_label = {}
     for e in ents:
-        by_label[norm_text(e.get("label"))] = e["id"]
-        for a in e.get("aliases") or []:
-            by_label.setdefault(norm_text(a), e["id"])
+        for v in label_variants(e.get("label", ""), e.get("aliases") or []):
+            by_label.setdefault(norm_text(v), e["id"])
+        by_label[norm_text(e.get("id"))] = e["id"]
     rels = declared_relations(node, by_label, spans)
     used_rel = set()
     for i, r in enumerate(rels, start=1):
