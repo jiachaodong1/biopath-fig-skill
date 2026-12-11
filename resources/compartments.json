@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "description": "Compartment templates. Order is interpreted top-to-bottom; membrane is a thin band, nucleus is nested inside cytoplasm by default. Copy the template into your spec and delete what does not apply.",
+  "templates": {
+    "single_cell_signaling": {
+      "compartments": [
+        {"id": "extracellular", "label": "Extracellular space", "type": "extracellular", "order": 0},
+        {"id": "membrane", "label": "Plasma membrane", "type": "membrane", "order": 1},
+        {"id": "cytoplasm", "label": "Cytoplasm", "type": "cytoplasm", "order": 2},
+        {"id": "nucleus", "label": "Nucleus", "type": "nucleus", "order": 3, "parent": "cytoplasm"}
+      ]
+    },
+    "cell_cell_contact": {
+      "compartments": [
+        {"id": "donor_cell", "label": "Donor cell", "type": "cytoplasm", "order": 0, "w": 560},
+        {"id": "extracellular", "label": "Synaptic / extracellular space", "type": "extracellular", "order": 0},
+        {"id": "acceptor_cell", "label": "Acceptor cell", "type": "cytoplasm", "order": 0},
+        {"id": "membrane", "label": "Plasma membrane", "type": "membrane", "order": 1},
+        {"id": "cytoplasm", "label": "Cytoplasm", "type": "cytoplasm", "order": 2},
+        {"id": "nucleus", "label": "Nucleus", "type": "nucleus", "order": 3, "parent": "cytoplasm"}
+      ]
+    },
+    "subcellular_organelles": {
+      "compartments": [
+        {"id": "cytoplasm", "label": "Cytoplasm", "type": "cytoplasm", "order": 0},
+        {"id": "mitochondrion", "label": "Mitochondrion", "type": "organelle", "order": 1},
+        {"id": "er", "label": "Endoplasmic reticulum", "type": "organelle", "order": 2},
+        {"id": "golgi", "label": "Golgi apparatus", "type": "organelle", "order": 3}
+      ]
+    },
+    "whole_body": {
+      "compartments": [
+        {"id": "systemic", "label": "Systemic circulation", "type": "extracellular", "order": 0},
+        {"id": "tissue", "label": "Target tissue", "type": "cytoplasm", "order": 1},
+        {"id": "cell", "label": "Cell", "type": "cytoplasm", "order": 2},
+        {"id": "nucleus", "label": "Nucleus", "type": "nucleus", "order": 3, "parent": "cell"}
+      ]
+    },
+    "flowchart": {
+      "compartments": [],
+      "note": "Flowcharts use layered top-down placement and do not need compartments."
+    }
+  },
+  "rules": [
+    "A receptor that spans the bilayer must have transmembrane=true and compartment=membrane.",
+    "A nuclear protein must sit inside the nucleus box; do not draw it in the cytoplasm with an arrow to the nucleus unless the material shows translocation.",
+    "Secreted ligands belong to the extracellular band, not to the membrane band.",
+    "If the material does not specify a compartment, use the most conservative one implied by the entity type and record the inference in the entity note."
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "kind": "mechanism",
+  "meta": {
+    "title": "EXAMPLE ONLY — EGFR/MAPK signalling sketch",
+    "subtitle": "Synthetic demonstration spec; not a result for any official case",
+    "case_id": "example-synthetic-001",
+    "figure_id": "Example Figure",
+    "source_refs": ["M1:p2", "M1:p3", "M1:p4"],
+    "require_evidence": true,
+    "edge_labels": true,
+    "show_legend": true,
+    "notes": "Every entity and edge is illustrative and points to a placeholder material M1. Replace all evidence with real locators before use."
+  },
+  "canvas": {"width": 1400, "margin": 36, "dpi": 300},
+  "theme": {"font_family": "DejaVu Sans"},
+  "compartments": [
+    {"id": "extracellular", "label": "Extracellular space", "type": "extracellular", "order": 0},
+    {"id": "membrane", "label": "Plasma membrane", "type": "membrane", "order": 1},
+    {"id": "cytoplasm", "label": "Cytoplasm", "type": "cytoplasm", "order": 2},
+    {"id": "nucleus", "label": "Nucleus", "type": "nucleus", "order": 3, "parent": "cytoplasm"}
+  ],
+  "entities": [
+    {"id": "egf", "label": "EGF", "type": "protein", "compartment": "extracellular", "evidence": ["M1:p2"], "confidence": "high"},
+    {"id": "gefitinib", "label": "Gefitinib", "type": "drug", "compartment": "extracellular", "sublabel": "EGFR TKI", "evidence": ["M1:p5"], "confidence": "high"},
+    {"id": "egfr", "label": "EGFR", "type": "receptor", "compartment": "membrane", "transmembrane": true, "canonical_id": "HGNC:3236", "species": "Homo sapiens", "aliases": ["ERBB1", "HER1"], "sublabel": "RTK", "evidence": ["M1:p2"], "confidence": "high"},
+    {"id": "grb2", "label": "GRB2", "type": "protein", "compartment": "cytoplasm", "evidence": ["M1:p3"], "confidence": "high"},
+    {"id": "sos1", "label": "SOS1", "type": "protein", "compartment": "cytoplasm", "evidence": ["M1:p3"], "confidence": "medium"},
+    {"id": "ras", "label": "RAS", "type": "protein", "compartment": "cytoplasm", "sublabel": "GTPase", "evidence": ["M1:p3"], "confidence": "high"},
+    {"id": "raf1", "label": "RAF1", "type": "kinase", "compartment": "cytoplasm", "evidence": ["M1:p3"], "confidence": "high"},
+    {"id": "mek1", "label": "MEK1", "type": "kinase", "compartment": "cytoplasm", "canonical_id": "HGNC:6840", "evidence": ["M1:p3"], "confidence": "high"},
+    {"id": "erk1", "label": "ERK1", "type": "kinase", "compartment": "cytoplasm", "canonical_id": "HGNC:6877", "evidence": ["M1:p3"], "confidence": "high"},
+    {"id": "dusp6", "label": "DUSP6", "type": "phosphatase", "compartment": "cytoplasm", "sublabel": "MKP-3", "evidence": ["M1:p4"], "confidence": "medium"},
+    {"id": "elk1", "label": "ELK1", "type": "transcription_factor", "compartment": "nucleus", "evidence": ["M1:p4"], "confidence": "high"},
+    {"id": "ccnd1", "label": "CCND1", "type": "gene", "compartment": "nucleus", "label_style": "italic", "evidence": ["M1:p4"], "confidence": "medium"}
+  ],
+  "edges": [
+    {"id": "e1", "source": "egf", "target": "egfr", "relation": "binding", "certainty": "established", "evidence": ["M1:p2"], "label": "binds"},
+    {"id": "e2", "source": "gefitinib", "target": "egfr", "relation": "inhibition", "certainty": "established", "evidence": ["M1:p5"], "label": "inhibits"},
+    {"id": "e3", "source": "egfr", "target": "grb2", "relation": "binding", "certainty": "established", "evidence": ["M1:p3"], "label": "recruits"},
+    {"id": "e4", "source": "grb2", "target": "sos1", "relation": "recruitment", "certainty": "established", "evidence": ["M1:p3"], "label": "recruits"},
+    {"id": "e5", "source": "sos1", "target": "ras", "relation": "activation", "certainty": "established", "evidence": ["M1:p3"]},
+    {"id": "e6", "source": "ras", "target": "raf1", "relation": "activation", "certainty": "established", "evidence": ["M1:p3"]},
+    {"id": "e7", "source": "raf1", "target": "mek1", "relation": "phosphorylation", "certainty": "established", "evidence": ["M1:p3"]},
+    {"id": "e8", "source": "mek1", "target": "erk1", "relation": "phosphorylation", "certainty": "established", "evidence": ["M1:p3"]},
+    {"id": "e9", "source": "erk1", "target": "elk1", "relation": "phosphorylation", "certainty": "established", "evidence": ["M1:p4"]},
+    {"id": "e10", "source": "elk1", "target": "ccnd1", "relation": "transcription", "certainty": "established", "evidence": ["M1:p4"]},
+    {"id": "e11", "source": "dusp6", "target": "erk1", "relation": "inhibition", "certainty": "established", "evidence": ["M1:p4"]},
+    {"id": "e12", "source": "erk1", "target": "dusp6", "relation": "activation", "certainty": "proposed", "feedback": true, "evidence": ["M1:p4"], "label": "induces"}
+  ],
+  "encodings": [],
+  "legend": {"mode": "auto", "note": "Example legend auto-generated from the relations and compartments used."},
+  "uncertainty": [
+    {"about": "edge:e12", "issue": "feedback induction is proposed rather than shown in the example", "action": "rendered dashed and marked proposed"}
+  ]
+}

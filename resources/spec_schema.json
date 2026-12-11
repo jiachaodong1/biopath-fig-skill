@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.org/biopath-fig/spec-1.0.json",
+  "title": "biopath-fig figure spec",
+  "version": "1.0",
+  "type": "object",
+  "required": ["kind", "entities"],
+  "properties": {
+    "schema_version": {"type": "string", "default": "1.0"},
+    "kind": {"enum": ["mechanism", "flowchart", "chart"]},
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string"},
+        "subtitle": {"type": "string"},
+        "case_id": {"type": "string"},
+        "figure_id": {"type": "string"},
+        "source_refs": {"type": "array", "items": {"type": "string"}},
+        "require_evidence": {"type": "boolean", "default": true},
+        "edge_labels": {"type": "boolean", "default": true},
+        "show_legend": {"type": "boolean", "default": true},
+        "notes": {"type": "string"}
+      }
+    },
+    "canvas": {
+      "type": "object",
+      "properties": {
+        "width": {"type": "number", "minimum": 300},
+        "height": {"type": ["number", "null"]},
+        "margin": {"type": "number", "default": 36},
+        "background": {"type": "string"},
+        "dpi": {"type": "integer", "default": 300}
+      }
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "font_family": {"type": "string"},
+        "font_fallback": {"type": "string"},
+        "label_size": {"type": "number"},
+        "small_size": {"type": "number"},
+        "edge_width": {"type": "number"},
+        "text_color": {"type": "string"},
+        "muted_color": {"type": "string"}
+      }
+    },
+    "compartments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "type": {"enum": ["extracellular", "extracellular_matrix", "membrane", "cytoplasm", "nucleus", "organelle", "lumen", "cell"]},
+          "order": {"type": "number"},
+          "parent": {"type": ["string", "null"]},
+          "x": {"type": "number"}, "y": {"type": "number"},
+          "w": {"type": "number"}, "h": {"type": "number"},
+          "fill": {"type": "string"}, "stroke": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string"},
+          "type": {"type": "string"},
+          "compartment": {"type": ["string", "null"]},
+          "transmembrane": {"type": "boolean"},
+          "shape": {"type": "string"},
+          "canonical_id": {"type": "string"},
+          "species": {"type": "string"},
+          "aliases": {"type": "array", "items": {"type": "string"}},
+          "sublabel": {"type": "string"},
+          "label_style": {"type": "string"},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "confidence": {"enum": ["", "high", "medium", "low"]},
+          "inferred": {"type": "boolean"},
+          "note": {"type": "string"},
+          "data": {"type": "object"},
+          "x": {"type": "number"}, "y": {"type": "number"},
+          "w": {"type": "number"}, "h": {"type": "number"}
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "target", "relation"],
+        "properties": {
+          "id": {"type": "string"},
+          "source": {"type": "string"},
+          "target": {"type": "string"},
+          "relation": {"enum": ["activation", "inhibition", "binding", "phosphorylation", "ubiquitination", "transport", "recruitment", "transcription", "translation", "catalysis", "unknown"]},
+          "certainty": {"enum": ["established", "proposed", "unknown"]},
+          "evidence": {"type": "array", "items": {"type": "string"}},
+          "confidence": {"type": "string"},
+          "label": {"type": "string"},
+          "feedback": {"type": "boolean"},
+          "route": {"enum": ["orthogonal", "straight"]},
+          "weight": {"type": "number"},
+          "color": {"type": "string"},
+          "inferred": {"type": "boolean"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "encodings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string"},
+          "channel": {"enum": ["fill", "color", "stroke_width", "size"]},
+          "maps_to": {"type": "string"},
+          "legend_title": {"type": "string"},
+          "domain": {"type": "array"},
+          "palette": {"type": "array", "items": {"type": "string"}},
+          "levels": {"type": "object"},
+          "unit": {"type": "string"},
+          "source_table": {"type": "string"},
+          "note": {"type": "string"}
+        }
+      }
+    },
+    "legend": {
+      "type": "object",
+      "properties": {
+        "mode": {"enum": ["auto", "manual"]},
+        "position": {"enum": ["bottom", "right"]},
+        "title": {"type": "string"},
+        "items": {"type": "array"},
+        "note": {"type": "string"}
+      }
+    },
+    "chart": {
+      "type": "object",
+      "properties": {
+        "type": {"enum": ["bar", "grouped_bar", "line", "scatter", "dot", "lollipop"]},
+        "x": {"type": "string"}, "y": {"type": "string"},
+        "group": {"type": "string"}, "error": {"type": "string"},
+        "size": {"type": "string"},
+        "xlabel": {"type": "string"}, "ylabel": {"type": "string"},
+        "show_values": {"type": "boolean"},
+        "show_legend": {"type": "boolean"},
+        "zero_line": {"type": "boolean"},
+        "significance": {"type": "array"},
+        "source_note": {"type": "string"}
+      }
+    },
+    "data": {"type": "array", "items": {"type": "object"}},
+    "uncertainty": {"type": "array", "items": {"type": "object"}},
+    "annotations": {"type": "array", "items": {"type": "object"}}
+  }
+}

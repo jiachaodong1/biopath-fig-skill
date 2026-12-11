@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "description": "Colour-blind-aware palette. Group colours are the Okabe-Ito set; the diverging and sequential scales are ColorBrewer-derived. Fill colours always pair with a legend swatch generated from this same file.",
+  "type_colors": {
+    "protein": {"fill": "#dbeafe", "stroke": "#1d4ed8", "text": "#0f172a"},
+    "receptor": {"fill": "#e0f2fe", "stroke": "#0369a1", "text": "#0c1a2b"},
+    "kinase": {"fill": "#ede9fe", "stroke": "#6d28d9", "text": "#1f1235"},
+    "phosphatase": {"fill": "#fae8ff", "stroke": "#a21caf", "text": "#2a0a2e"},
+    "gene": {"fill": "#fef3c7", "stroke": "#b45309", "text": "#231303"},
+    "transcription_factor": {"fill": "#ffe4e6", "stroke": "#be123c", "text": "#2b0710"},
+    "complex": {"fill": "#dcfce7", "stroke": "#15803d", "text": "#06210f"},
+    "small_molecule": {"fill": "#f3f4f6", "stroke": "#4b5563", "text": "#111827"},
+    "drug": {"fill": "#f1f5f9", "stroke": "#64748b", "text": "#0f172a"},
+    "ion": {"fill": "#fce7f3", "stroke": "#be185d", "text": "#2b0714"},
+    "metabolite": {"fill": "#f5f5f4", "stroke": "#57534e", "text": "#1c1917"},
+    "cell": {"fill": "#fef2f2", "stroke": "#b91c1c", "text": "#2b0b0b"},
+    "organelle": {"fill": "#ecfdf5", "stroke": "#047857", "text": "#052e22"},
+    "phenotype": {"fill": "#f5f3ff", "stroke": "#6d28d9", "text": "#1e1b4b"},
+    "other": {"fill": "#eef2f7", "stroke": "#475569", "text": "#0f172a"}
+  },
+  "compartment_fills": {
+    "extracellular": "#f8fafc",
+    "membrane": "#e9d8a6",
+    "cytoplasm": "#f7fbf7",
+    "nucleus": "#eef2ff",
+    "organelle": "#f0fdfa",
+    "lumen": "#f8fafc",
+    "extracellular_matrix": "#f5f3ef",
+    "cell": "#fbfbfd"
+  },
+  "group_palette": ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#7F6000", "#000000"],
+  "diverging": ["#2166AC", "#67A9CF", "#D1E5F0", "#F7F7F7", "#FDDBC7", "#EF8A62", "#B2182B"],
+  "sequential": ["#F7FBFF", "#C6DBEF", "#6BAED6", "#2171B5", "#08306B"],
+  "rules": [
+    "Use fill for entity class or for one declared data scale; never both without a legend entry.",
+    "Use the diverging scale only for signed values centred on zero; sequential for magnitudes.",
+    "Do not reuse a colour for two meanings in one figure."
+  ]
+}
