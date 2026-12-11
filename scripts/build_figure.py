@@ -1028,14 +1028,14 @@ def render(spec, out_dir):
         H = H_spec or 900.0
         parts.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{fnum(W)}" '
                      f'height="{fnum(H)}" viewBox="0 0 {fnum(W)} {fnum(H)}" version="1.1" '
-                     f'font-family="{esc((spec.get("style") or {}).get("font_family","DejaVu Sans"))}">')
+                     f'font-family="{esc((spec.get("style") or {}).get("font_family","DejaVu Sans, Noto Sans CJK SC, WenQuanYi Zen Hei, Liberation Sans, sans-serif"))}">')
         parts.append(f'<rect width="{fnum(W)}" height="{fnum(H)}" fill="#FFFFFF"/>')
         if title:
             parts.append(f'<text x="{fnum(W/2)}" y="42" font-size="26" font-weight="bold" '
                          f'text-anchor="middle" fill="#111111">{esc(title)}</text>')
         draw_chart(chart or {}, parts, (30, 64, W - 60, H - 100), fs, upi)
         parts.append('</svg>')
-        svg = "\n".join(parts).replace("{FONT}", esc((spec.get("style") or {}).get("font_family", "DejaVu Sans")))
+        svg = "\n".join(parts).replace("{FONT}", esc((spec.get("style") or {}).get("font_family", "DejaVu Sans, Noto Sans CJK SC, WenQuanYi Zen Hei, Liberation Sans, sans-serif")))
         Path(out_dir, "figure.svg").write_text(svg, encoding="utf-8")
         write_json(Path(out_dir, "figure_spec.resolved.json"), spec)
         return {"files": {"svg": str(Path(out_dir, "figure.svg"))},
@@ -1049,7 +1049,7 @@ def render(spec, out_dir):
     legend_y = lay["H_content"] + 8
     H = max(H_spec, legend_y + lh + 24)
     W = lay["W"]
-    font = (spec.get("style") or {}).get("font_family", "DejaVu Sans")
+    font = (spec.get("style") or {}).get("font_family", "DejaVu Sans, Noto Sans CJK SC, WenQuanYi Zen Hei, Liberation Sans, sans-serif")
     parts.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{fnum(W)}" '
                  f'height="{fnum(H)}" viewBox="0 0 {fnum(W)} {fnum(H)}" version="1.1" '
                  f'font-family="{esc(font)}">')
