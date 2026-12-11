@@ -112,6 +112,7 @@ def build_content_map(plan, spec):
         cm["entities"].append({
             "id": e.get("id"), "label": e.get("label"), "type": e.get("type"),
             "compartment": e.get("compartment"),
+            "panel": e.get("panel"),
             "type_source": e.get("type_source"),
             "source": e.get("source", {}),
         })

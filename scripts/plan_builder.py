@@ -578,8 +578,52 @@ def _safe_id(raw, fallback="id"):
 
 
 def build_from_declared(decl, spans):
-    """Build the semantic plan from the richest declared figure object."""
+    """Build the semantic plan from the richest declared figure object.
+
+    Handles both a flat figure object and a multi-panel figure
+    (``panels: [{entities: [...], relations: [...]}, ...]``).  Panel ids are
+    prefixed so relations stay unambiguous; the panel label is kept on each
+    entity for the renderer/content map.
+    """
     score, name, path, node = decl
+    panels = node.get("panels")
+    if isinstance(panels, list) and panels:
+        ents, rels, groups = [], [], []
+        for pi, panel in enumerate(panels, start=1):
+            if not isinstance(panel, dict):
+                continue
+            pref = f"P{pi}-"
+            plabel = str(first_present(panel, ["label", "title", "name", "id"],
+                                       f"Panel {pi}"))
+            pents = declared_entities(panel, spans)
+            original_ids = {}
+            for e in pents:
+                original_ids[norm_text(e.get("id"))] = pref + str(e.get("id"))
+                e["id"] = pref + str(e.get("id"))
+                e["panel"] = plabel
+            by_label = {}
+            for e in pents:
+                by_label[norm_text(e.get("label"))] = e["id"]
+                by_label[norm_text(e.get("id"))] = e["id"]
+                for a in e.get("aliases") or []:
+                    by_label.setdefault(norm_text(a), e["id"])
+            by_label.update(original_ids)
+            prels = declared_relations(panel, by_label, spans)
+            for r in prels:
+                r["id"] = pref + str(r.get("id"))
+                r["panel"] = plabel
+            pgroups = declared_groups(panel, by_label)
+            for g in pgroups:
+                g["id"] = pref + str(g.get("id"))
+                g["panel"] = plabel
+            ents.extend(pents); rels.extend(prels); groups.extend(pgroups)
+        title = first_present(node, ["title", "name", "figure_title", "caption",
+                                     "description"]) or ""
+        if isinstance(title, dict):
+            title = title.get("text") or title.get("label") or ""
+        return {"entities": ents, "relations": rels, "groups": groups,
+                "title": str(title),
+                "source_path": f"{name}:{'/'.join(map(str, path))}:panels"}
     ents = declared_entities(node, spans)
     # unique, XML-safe ids
     used = set()
@@ -634,6 +678,20 @@ def collect_declared(case, objects):
             for k in ("compartments", "groups"):
                 if isinstance(d.get(k), list):
                     score += 1
+            pv = d.get("panels")
+            if isinstance(pv, list) and pv:
+                score += 3 + len(pv)
+                for panel in pv:
+                    if not isinstance(panel, dict):
+                        continue
+                    for k in ("entities", "nodes"):
+                        pents = panel.get(k)
+                        if isinstance(pents, list):
+                            score += len(pents)
+                    for k in ("relations", "edges", "interactions"):
+                        prels = panel.get(k)
+                        if isinstance(prels, list):
+                            score += len(prels)
             if score >= 3:
                 candidates.append((score, name, path, d))
     candidates.sort(key=lambda x: -x[0])
@@ -1889,6 +1947,7 @@ def plan_to_spec(plan, spec_out):
             "aliases": e.get("aliases", []),
             "source": e.get("source", {}),
             "type_source": e.get("type_source"),
+            "panel": e.get("panel"),
         } for e in ents],
         "edges": [{
             "id": r["id"], "from": r["from"], "to": r["to"], "kind": r["kind"],

@@ -436,6 +436,8 @@ def draw_node(n, parts, fs, upi):
              f'data-source-block="{esc(src.get("block") or "")}" '
              f'data-source-status="{esc(src.get("status") or "")}" '
              f'data-source-quote="{esc((src.get("quote") or "")[:900])}"')
+    if n.get("panel"):
+        attrs += f' data-panel="{esc(n.get("panel"))}"'
     if src.get("quote_start") is not None:
         attrs += f' data-quote-start="{esc(src.get("quote_start"))}" data-quote-end="{esc(src.get("quote_end"))}"'
     parts.append(f'<g id="node-{esc(n["id"])}" class="node" {attrs}>')
@@ -496,6 +498,9 @@ def draw_node(n, parts, fs, upi):
     if n.get("confidence") == "low" or n.get("inferred"):
         parts.append(f'<text x="{fnum(x+w-6)}" y="{fnum(y+12)}" font-size="11" '
                      f'text-anchor="end" fill="#757575">?</text>')
+    if n.get("panel"):
+        parts.append(f'<text x="{fnum(x+5)}" y="{fnum(y+12)}" font-size="10" '
+                     f'font-weight="bold" fill="#616161">{esc(n.get("panel"))}</text>')
     parts.append('</g>')
 
 

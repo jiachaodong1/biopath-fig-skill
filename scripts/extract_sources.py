@@ -574,8 +574,22 @@ def main():
         if os.path.isfile(rp) and rp not in materials:
             materials.append(rp)
     if not materials:
-        print("ERROR: no input materials resolved", file=sys.stderr)
-        sys.exit(2)
+        # A workorder-only case is still allowed: write an empty source set and
+        # let the plan builder use the declared quotes (they will be reported as
+        # declared/unverified rather than crashing the run).
+        print("WARNING: no input materials resolved; using declared workorder only",
+              file=sys.stderr)
+        out = {"created_at": now_utc_iso(), "documents": [], "evidence_index": {},
+               "normalized_text_by_page": {}, "materials": [],
+               "warnings": ["NO_MATERIALS: no source files resolved; declared "
+                            "quotes are used as declared evidence"]}
+        ensure_dir(Path(args.out).parent)
+        write_json(args.out, out)
+        print(json.dumps({"documents": 0, "blocks": 0, "tables": 0,
+                          "captions": 0, "formulas": 0, "sections": 0,
+                          "warnings": out["warnings"], "out": args.out},
+                         ensure_ascii=False, indent=2))
+        return
 
     documents = []
     warnings = []
