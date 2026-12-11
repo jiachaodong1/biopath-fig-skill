@@ -97,12 +97,18 @@ def ops_to_patch(root, ops):
         if eid:
             idx.setdefault(eid, el)
         if el.tag == f"{{{SVG}}}text" and (el.text or "").strip():
-            # a <text> without its own id inherits the enclosing group's id
+            # a <text> without its own id inherits the enclosing group's id;
+            # if neither exists, assign a stable synthetic id so the edit can
+            # target it (recorded in edit_report as an added attribute).
             eid_use = eid
             cur = el
             while not eid_use and cur in parent:
                 cur = parent[cur]
                 eid_use = cur.get("id")
+            if not eid_use:
+                eid_use = f"text-auto-{len(texts) + 1}"
+                el.set("id", eid_use)
+                idx.setdefault(eid_use, el)
             texts.append((el.text.strip(), eid_use))
     patch = {"set_text": {}, "set_attr": {}, "set_style": {}, "move": {},
              "remove": [], "add": []}
